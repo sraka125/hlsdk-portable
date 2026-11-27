@@ -50,3 +50,4 @@ build_linux32/
 build_linux64/
 build_win32/
 rpg_anim_mod_linux_all.tar.xz
+commit.sh
