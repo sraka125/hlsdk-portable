@@ -1,0 +1,43 @@
+name: Build HLSDK macOS
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    strategy:
+      matrix:
+        include:
+          - name: macos-arm64
+            arch: arm64
+          - name: macos-x64
+            arch: x86_64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure and Build with Waf
+        run: |
+          CC="clang -arch ${{ matrix.arch }}" CXX="clang++ -arch ${{ matrix.arch }}" \
+            python3 waf configure -T release --64bits -o build_${{ matrix.name }}
+          python3 waf build -o build_${{ matrix.name }}
+
+      - name: Collect dylibs
+        run: |
+          mkdir -p out/dlls out/cl_dlls
+          cp build_${{ matrix.name }}/dlls/*.dylib out/dlls/
+          cp build_${{ matrix.name }}/cl_dll/*.dylib out/cl_dlls/
+
+      - name: Upload macOS Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: hlsdk-${{ matrix.name }}
+          path: out/
+
