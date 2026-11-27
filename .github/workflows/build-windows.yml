@@ -1,0 +1,55 @@
+name: Build HLSDK Windows
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    strategy:
+      matrix:
+        include:
+          - name: win32
+            arch: x86
+            waf_flags: ""
+          - name: win64
+            arch: x64
+            waf_flags: "--64bits"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Configure and Build with Waf
+        run: |
+          python waf configure -T release ${{ matrix.waf_flags }} -o build_${{ matrix.name }}
+          python waf build -o build_${{ matrix.name }}
+
+      - name: Collect DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "out\dlls", "out\cl_dlls"
+          Copy-Item "build_${{ matrix.name }}\dlls\*.dll" "out\dlls\"
+          Copy-Item "build_${{ matrix.name }}\cl_dll\*.dll" "out\cl_dlls\"
+
+      - name: Upload Windows Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: hlsdk-${{ matrix.name }}
+          path: out/
+
