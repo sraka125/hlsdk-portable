@@ -43,3 +43,10 @@ local.properties
 #Finder cache
 .DS_Store
 *.log
+build.sh
+build_arm32/
+build_arm64/
+build_linux32/
+build_linux64/
+build_win32/
+rpg_anim_mod_linux_all.tar.xz

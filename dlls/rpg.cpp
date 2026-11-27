@@ -110,7 +110,7 @@ CRpgRocket *CRpgRocket::CreateRpgRocket( Vector vecOrigin, Vector vecAngles, CBa
 	pRocket->Spawn();
 	pRocket->SetTouch( &CRpgRocket::RocketTouch );
 	pRocket->m_hLauncher = pLauncher;// remember what RPG fired me. 
-	pLauncher->m_cActiveRockets++;// register this missile as active for the launcher
+	//pLauncher->m_cActiveRockets++;// register this missile as active for the launcher
 	pRocket->pev->owner = pOwner->edict();
 
 	return pRocket;
@@ -307,45 +307,59 @@ void CRpgRocket::FollowThink( void )
 
 void CRpg::Reload( void )
 {
-	int iResult = 0;
-
-	// don't bother with any of this if don't need to reload.
-	if( m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0 || m_iClip == RPG_MAX_CLIP )
+	if( m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0 || m_iClip == 100 )
 		return;
 
-	// because the RPG waits to autoreload when no missiles are active while  the LTD is on, the
-	// weapons code is constantly calling into this function, but is often denied because 
-	// a) missiles are in flight, but the LTD is on
-	// or
-	// b) player is totally out of ammo and has nothing to switch to, and should be allowed to
-	//    shine the designator around
-	//
-	// Set the next attack time into the future so that WeaponIdle will get called more often
-	// than reload, allowing the RPG LTD to be updated
-	
-	m_flNextPrimaryAttack = GetNextAttackDelay( 0.5f );
+	// Не мешаем выстрелу, если игрок зажал кнопку огня во время зарядки
+	if( m_flNextPrimaryAttack > UTIL_WeaponTimeBase() )
+		return;
 
 	if( m_cActiveRockets && m_fSpotActive )
-	{
-		// no reloading when there are active missiles tracking the designator.
-		// ward off future autoreload attempts by setting next attack time into the future for a bit. 
 		return;
-	}
 
-#if !CLIENT_DLL
-	if( m_pSpot && m_fSpotActive )
+	if( m_fInSpecialReload == 0 )
 	{
-		m_pSpot->Suspend( 2.1f );
-		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 2.1f;
+		// Начинаем цикл поштучной перезарядки
+		m_fInSpecialReload = 1;
+		m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.1f;
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 0.1f;
+		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.1f;
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.1f;
 	}
-#endif
+	else if( m_fInSpecialReload == 1 )
+	{
+		if( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
+			return;
 
-	if( m_iClip == 0 )
-		iResult = DefaultReload( RPG_MAX_CLIP, RPG_RELOAD, 2 );
+		// Запускаем анимацию вставки одной ракеты (поставь 0.5f вместо 1.5f, если хочешь быстрее)
+		m_fInSpecialReload = 2;
+		SendWeaponAnim( RPG_RELOAD );
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.5f;
+	}
+	else
+	{
+		// Добавляем 1 ракету в обойму
+		m_iClip += 1;
+		m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] -= 1;
 
-	if( iResult )
-		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + UTIL_SharedRandomFloat( m_pPlayer->random_seed, 10, 15 );
+		// Если магазин ещё не полон (100) и остались патроны в запасе — сразу запускаем следующую анимацию зарядки!
+		if( m_iClip < 100 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] > 0 )
+		{
+			SendWeaponAnim( RPG_RELOAD );
+			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.5f;
+			// m_fInSpecialReload остаётся равным 2, чтобы через 1.5 сек снова попасть сюда
+		}
+		else
+		{
+			// Обойма заполнена или патроны кончились — выходим в IDLE
+			m_fInSpecialReload = 0;
+			SendWeaponAnim( RPG_IDLE );
+			m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.0f;
+		}
+	}
+
 }
+
 
 void CRpg::Spawn()
 {
@@ -393,10 +407,10 @@ int CRpg::GetItemInfo( ItemInfo *p )
 {
 	p->pszName = STRING( pev->classname );
 	p->pszAmmo1 = "rockets";
-	p->iMaxAmmo1 = ROCKET_MAX_CARRY;
+	p->iMaxAmmo1 = 100000;
 	p->pszAmmo2 = NULL;
 	p->iMaxAmmo2 = -1;
-	p->iMaxClip = RPG_MAX_CLIP;
+	p->iMaxClip = /*RPG_MAX_CLIP*/ 100;
 	p->iSlot = 3;
 	p->iPosition = 0;
 	p->iId = m_iId = WEAPON_RPG;
@@ -441,7 +455,7 @@ BOOL CRpg::CanHolster( void )
 
 void CRpg::Holster( int skiplocal /* = 0 */ )
 {
-	m_fInReload = FALSE;// cancel any reload in progress.
+	m_fInSpecialReload = 0;// cancel any reload in progress.
 
 	m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 0.5f;
 
@@ -460,6 +474,7 @@ void CRpg::PrimaryAttack()
 {
 	if( m_iClip )
 	{
+		m_fInSpecialReload = 0;
 		m_pPlayer->m_iWeaponVolume = LOUD_GUN_VOLUME;
 		m_pPlayer->m_iWeaponFlash = BRIGHT_GUN_FLASH;
 
@@ -489,7 +504,7 @@ void CRpg::PrimaryAttack()
 
 		m_iClip--; 
 
-		m_flNextPrimaryAttack = GetNextAttackDelay( 1.5f );
+		m_flNextPrimaryAttack = GetNextAttackDelay( 0.1f );
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.5f;
 
 		ResetEmptySound();
@@ -497,7 +512,7 @@ void CRpg::PrimaryAttack()
 	else
 	{
 		PlayEmptySound();
-		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.2f;
+		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.1f;
 	}
 	UpdateSpot();
 }
@@ -520,8 +535,31 @@ void CRpg::WeaponIdle( void )
 {
 	UpdateSpot();
 
+	if( m_flTimeWeaponIdle < UTIL_WeaponTimeBase() )
+	{
+		if( m_iClip == 0 && m_fInSpecialReload == 0 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] )
+		{
+			Reload();
+		}
+		else if( m_fInSpecialReload != 0 )
+		{
+			if( m_iClip != 100 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] )
+			{
+				Reload();
+			}
+			else
+			{
+				// Обойма полная (100) или кончились ракеты в запасе — завершаем зарядку
+				m_fInSpecialReload = 0;
+				SendWeaponAnim( RPG_IDLE );
+				m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 1.0f;
+			}
+		}
+	}
+
 	if( m_flTimeWeaponIdle > UTIL_WeaponTimeBase() )
 		return;
+
 
 	if( m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] )
 	{

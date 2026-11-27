@@ -17,6 +17,7 @@
 #include "util.h"
 #include "game.h"
 #include "vcs_info.h"
+#include "cbase.h"
 
 static cvar_t build_commit = { "sv_game_build_commit", g_VCSInfo_Commit };
 static cvar_t build_branch = { "sv_game_build_branch", g_VCSInfo_Branch };
@@ -465,6 +466,21 @@ cvar_t sv_busters = { "sv_busters", "0" };
 
 // Register your console variables here
 // This gets called one time when the game is initialied
+
+void Cmd_HurtPlayka( void )
+{
+	// Получаем первого игрока на сервере (в сингле это всегда ты)
+	CBaseEntity *pPlayer = UTIL_PlayerByIndex( 1 );
+	if( !pPlayer )
+		return;
+
+	// Читаем первый аргумент после названия команды (по умолчанию 10 урона)
+	float flDamage = ( CMD_ARGC() >= 2 ) ? atof( CMD_ARGV( 1 ) ) : 10.0f;
+
+	pPlayer->TakeDamage( VARS( INDEXENT( 0 ) ), VARS( INDEXENT( 0 ) ), flDamage, DMG_GENERIC );
+}
+
+
 void GameDLLInit( void )
 {
 	g_psv_gravity = CVAR_GET_POINTER( "sv_gravity" );
@@ -888,9 +904,8 @@ void GameDLLInit( void )
 	CVAR_REGISTER( &sk_player_leg2 );
 	CVAR_REGISTER( &sk_player_leg3 );
 // END REGISTER CVARS FOR SKILL LEVEL STUFF
-
+	g_engfuncs.pfnAddServerCommand( "boyka", Cmd_HurtPlayka );
 	CVAR_REGISTER( &sv_pushable_fixed_tick_fudge );
 
 	SERVER_COMMAND( "exec skill.cfg\n" );
 }
-

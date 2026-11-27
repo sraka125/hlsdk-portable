@@ -44,6 +44,7 @@ public:
 	void RunTask( Task_t *pTask );
 	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 	void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType);
+	void Killed( entvars_t *pevAttacker, int iGib );
 
 	void PlayScriptedSentence( const char *pszSentence, float duration, float volume, float attenuation, BOOL bConcurrent, CBaseEntity *pListener );
 
@@ -124,7 +125,7 @@ void CGMan::Spawn()
 
 	pev->solid		= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;
-	m_bloodColor		= DONT_BLEED;
+	m_bloodColor		= BLOOD_COLOR_GREEN;
 	pev->health		= 100;
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
@@ -207,7 +208,7 @@ void CGMan::RunTask( Task_t *pTask )
 //=========================================================
 int CGMan::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType )
 {
-	pev->health = pev->max_health / 2; // always trigger the 50% damage aitrigger
+	/*pev->health = pev->max_health / 2; // always trigger the 50% damage aitrigger
 
 	if( flDamage > 0 )
 	{
@@ -218,7 +219,8 @@ int CGMan::TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float fl
 	{
 		SetConditions( bits_COND_HEAVY_DAMAGE );
 	}
-	return TRUE;
+	return TRUE;*/
+	return CBaseMonster::TakeDamage( pevInflictor, pevAttacker, flDamage, bitsDamageType );
 }
 
 void CGMan::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType)
@@ -233,4 +235,14 @@ void CGMan::PlayScriptedSentence( const char *pszSentence, float duration, float
 
 	m_flTalkTime = gpGlobals->time + duration;
 	m_hTalkTarget = pListener;
+}
+void CGMan::Killed( entvars_t *pevAttacker, int iGib )
+{
+	Vector vecSpot = pev->origin + Vector( 0, 0, 30 );
+	CBaseEntity::Create( "monster_alien_slave", vecSpot, pev->angles, edict() );
+	CBaseEntity::Create( "monster_alien_slave", vecSpot, pev->angles, edict() );
+	CBaseEntity::Create( "monster_alien_slave", vecSpot, pev->angles, edict() );
+	CBaseEntity::Create( "monster_alien_slave", vecSpot, pev->angles, edict() );
+	CBaseEntity::Create( "monster_alien_slave", vecSpot, pev->angles, edict() );
+	CBaseMonster::Killed( pevAttacker, GIB_ALWAYS );
 }

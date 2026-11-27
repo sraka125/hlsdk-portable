@@ -8,6 +8,7 @@
 // view/refresh setup functions
 
 #include "hud.h"
+cvar_t *cl_viewskin_fps = NULL;
 #include "cl_util.h"
 #include "cvardef.h"
 #include "usercmd.h"
@@ -1547,6 +1548,17 @@ void DLLEXPORT V_CalcRefdef( struct ref_params_s *pparams )
 	else if( !pparams->paused )
 	{
 		V_CalcNormalRefdef( pparams );
+
+		cl_entity_t *view = gEngfuncs.GetViewModel();
+		if ( view && view->model && view->model->type == mod_studio )
+		{
+			int *hdr = (int *)IEngineStudio.Mod_Extradata( view->model );
+			if ( hdr && hdr[49] > 1 )
+			{
+				float fps = ( cl_viewskin_fps && cl_viewskin_fps->value > 0.0f ) ? cl_viewskin_fps->value : 10.0f;
+				view->curstate.skin = ( (int)( gEngfuncs.GetClientTime() * fps ) ) % hdr[49];
+			}
+		}
 	}
 /*
 // Example of how to overlay the whole screen with red at 50 % alpha
@@ -1603,6 +1615,7 @@ V_Init
 */
 void V_Init( void )
 {
+	cl_viewskin_fps = gEngfuncs.pfnRegisterVariable( "cl_viewskin_fps", "10", FCVAR_ARCHIVE );
 	scr_ofsx = gEngfuncs.pfnRegisterVariable( "scr_ofsx","0", 0 );
 	scr_ofsy = gEngfuncs.pfnRegisterVariable( "scr_ofsy","0", 0 );
 	scr_ofsz = gEngfuncs.pfnRegisterVariable( "scr_ofsz","0", 0 );

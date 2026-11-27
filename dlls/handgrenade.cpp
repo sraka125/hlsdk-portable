@@ -78,7 +78,14 @@ int CHandGrenade::GetItemInfo( ItemInfo *p )
 BOOL CHandGrenade::Deploy()
 {
 	m_flReleaseThrow = -1;
-	return DefaultDeploy( "models/v_grenade.mdl", "models/p_grenade.mdl", HANDGRENADE_DRAW, "crowbar" );
+	BOOL bResult = DefaultDeploy( "models/v_grenade.mdl", "models/p_grenade.mdl", HANDGRENADE_DRAW, "crowbar" );
+	if ( bResult )
+	{
+		float flAnimDuration = 2.5f; // твоя длина анимации draw в секундах
+		m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + flAnimDuration;
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + flAnimDuration;
+	}
+	return bResult;
 }
 
 BOOL CHandGrenade::CanHolster( void )

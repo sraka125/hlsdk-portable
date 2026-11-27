@@ -100,9 +100,16 @@ int CGlock::AddToPlayer( CBasePlayer *pPlayer )
 
 BOOL CGlock::Deploy()
 {
-	// pev->body = 1;
-	return DefaultDeploy( "models/v_9mmhandgun.mdl", "models/p_9mmhandgun.mdl", GLOCK_DRAW, "onehanded", /*UseDecrement() ? 1 : 0*/ 0 );
+        // pev->body = 1;
+        BOOL bResult = DefaultDeploy( "models/v_9mmhandgun.mdl", "models/p_9mmhandgun.mdl", GLOCK_DRAW, "onehanded", /*UseDecrement() ? 1 : 0*/ 0 );
+        if ( bResult )
+        {
+                m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + 2.31f;
+                m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 2.31f;
+        }
+        return bResult;
 }
+
 
 void CGlock::SecondaryAttack( void )
 {
